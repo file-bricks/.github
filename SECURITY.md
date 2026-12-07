@@ -2,13 +2,12 @@
 
 ## Reporting a Vulnerability / Sicherheitslücke melden
 
-If you discover a security vulnerability or security concern within any repository in the `file-bricks` organization, please report it responsibly:
+If you discover a security vulnerability or security concern within any repository in the `file-bricks` organization (or the tools migrated to [`13upto200`](https://github.com/13upto200)), please report it responsibly:
 
 1. **Do NOT open a public issue** or disclose vulnerability details publicly before a fix is available.
 2. Use [GitHub Security Advisories](https://docs.github.com/en/code-security/security-advisories) on the affected repository to create a private draft advisory.
 3. Or contact the maintainers directly via email:
    - `security@open-bricks.org`
-   - `security@ellmos.ai`
    - `lukas@open-bricks.org`
    - `support@lukasgeiger.com`
 
@@ -26,9 +25,8 @@ If you discover a security vulnerability or security concern within any reposito
 
 | Repository / Tool | Supported Release | Security Updates |
 |---|---|---|
-| Organization profile (`file-bricks/.github`) | Latest commit on `main` | :white_check_mark: Supported |
-| Active desktop applications (`ExplorerPro`, `ProFiler`, `ProSync`, `CloudLockFixer`, `SQLiteViewer`, `NoteSpaceLLM`, `knowledgedigest`, `promptboard`, `ProfiPrompt`, `AmpelClip`, `SoftwareCenter`, `LaunchBoards`, `WinStorePackager`) | Latest commit or latest stable tag on `main`/`master` | :white_check_mark: Supported |
-| Browser extensions (`RSS-BOOK`, `RSS-BOOKSTORE`) | Latest version published or on `main` | :white_check_mark: Supported |
+| Organization redirect profile (`file-bricks/.github`) | Latest commit on `main` | :white_check_mark: Supported |
+| Migrated standalone tools | Maintained in [`13upto200`](https://github.com/13upto200) | See target repository `SECURITY.md` |
 
 ---
 
