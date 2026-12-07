@@ -1,146 +1,163 @@
-"""Test suite verifying profile parity, repository indexing, security SLA, and link integrity for file-bricks."""
-from pathlib import Path
+"""Parity and redirect-shell contract tests for file-bricks/.github."""
+
 import re
+from datetime import date, timedelta
+from pathlib import Path
+
 import pytest
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 
-EXPECTED_PUBLIC_REPOS = [
-    ".github",
-    "AmpelClip",
-    "absorber",
-    "CloudLockFixer",
+SOURCE_PATHS = {
+    "root_readme": REPO_ROOT / "README.md",
+    "profile_readme_en": REPO_ROOT / "profile" / "README.md",
+    "profile_readme_de": REPO_ROOT / "profile" / "README_de.md",
+    "llms": REPO_ROOT / "llms.txt",
+    "changelog": REPO_ROOT / "CHANGELOG.md",
+    "security": REPO_ROOT / "SECURITY.md",
+}
+PARITY_DATE_SOURCES = ("root_readme", "profile_readme_en", "profile_readme_de", "llms", "changelog")
+MOVED_REPOS = (
     "ExplorerPro",
-    "LaunchBoards",
-    "NoteSpaceLLM",
     "ProFiler",
     "ProSync",
+    "CloudLockFixer",
+    "SQLiteViewer",
+    "NoteSpaceLLM",
+    "KnowledgeDigest",
     "ProfiPrompt",
+    "promptboard",
+    "absorber",
+    "AmpelClip",
     "RSS-BOOK",
     "RSS-BOOKSTORE",
-    "SQLiteViewer",
     "SoftwareCenter",
+    "LaunchBoards",
     "WinStorePackager",
-    "knowledgedigest",
-    "promptboard",
-]
-
-EXPECTED_ECOSYSTEM_ORGS = [
-    "open-bricks",
-    "file-bricks",
-    "doc-bricks",
-    "dev-bricks",
-    "ellmos-ai",
-    "research-line",
-    "biotec-line",
-    "entertain-and-more",
-    "assistassets-ai",
-    "um-bruch",
-    "lukisch",
-]
+)
+ISO_DATE = r"\d{4}-\d{2}-\d{2}"
+LAST_CHECK_PATTERNS = {
+    "root_readme": rf"<!-- public-index-last-checked:\s*({ISO_DATE})\s*-->",
+    "profile_readme_en": rf"<!-- last-checked:\s*({ISO_DATE})\s*-->",
+    "profile_readme_de": rf"<!-- last-checked:\s*({ISO_DATE})\s*-->",
+    "llms": rf"^## Last-checked:\s*({ISO_DATE})\s*$",
+    "changelog": rf"<!-- last-checked:\s*({ISO_DATE})\s*-->",
+}
 
 
-def test_public_repo_count():
-    assert len(EXPECTED_PUBLIC_REPOS) == 17
+def latest_changelog_section(text: str) -> str:
+    """Return only the newest version section, excluding historical snapshots."""
+    headings = list(re.finditer(rf"^## \[[^]]+\] - {ISO_DATE}\s*$", text, re.MULTILINE))
+    assert headings, "No versioned changelog section found"
+    end = headings[1].start() if len(headings) > 1 else len(text)
+    return text[headings[0].start() : end]
 
 
-def test_readme_badges():
-    profile_en = (REPO_ROOT / "profile" / "README.md").read_text(encoding="utf-8")
-    profile_de = (REPO_ROOT / "profile" / "README_de.md").read_text(encoding="utf-8")
-    root_readme = (REPO_ROOT / "README.md").read_text(encoding="utf-8")
-
-    assert "Public_Repos-17-blue.svg" in profile_en
-    assert "Öffentliche_Repos-17-blue.svg" in profile_de
-    assert "Public_Repos-17-blue.svg" in root_readme
-
-    assert "Security_SLA-48h_Response-blue.svg" in profile_en
-    assert "Sicherheits--SLA-48h_Reaktion-blue.svg" in profile_de
-    assert "Security_SLA-48h_Response-blue.svg" in root_readme
-
-    assert "Verified-2026--10--07-success.svg" in profile_en
-    assert "Geprüft-2026--10--07-success.svg" in profile_de
-    assert "Verified-2026--10--07-success.svg" in root_readme
+def current_text(source_id: str, text: str) -> str:
+    """Limit snapshot-like parsing to the current declaration."""
+    return latest_changelog_section(text) if source_id == "changelog" else text
 
 
-def test_last_checked_dates():
-    profile_en = (REPO_ROOT / "profile" / "README.md").read_text(encoding="utf-8")
-    profile_de = (REPO_ROOT / "profile" / "README_de.md").read_text(encoding="utf-8")
-    root_readme = (REPO_ROOT / "README.md").read_text(encoding="utf-8")
-    llms_txt = (REPO_ROOT / "llms.txt").read_text(encoding="utf-8")
-
-    assert "last-checked: 2026-10-07" in profile_en
-    assert "last-checked: 2026-10-07" in profile_de
-    assert "2026-10-07" in root_readme
-    assert "Last-checked: 2026-10-07" in llms_txt
+def extract_last_checked(source_id: str, text: str) -> str:
+    matches = re.findall(
+        LAST_CHECK_PATTERNS[source_id],
+        current_text(source_id, text),
+        flags=re.MULTILINE,
+    )
+    assert len(matches) == 1, f"Expected one last-checked marker in {source_id}, found {matches}"
+    return matches[0]
 
 
-def test_all_repos_indexed_in_profile_en():
-    content = (REPO_ROOT / "profile" / "README.md").read_text(encoding="utf-8")
-    for repo in EXPECTED_PUBLIC_REPOS:
-        assert repo in content, f"Repo {repo} missing from profile/README.md"
+def assert_last_checked_parity(contents: dict[str, str]) -> None:
+    declared_dates = {
+        source_id: extract_last_checked(source_id, contents[source_id])
+        for source_id in PARITY_DATE_SOURCES
+    }
+    assert len(set(declared_dates.values())) == 1, f"Last-checked mismatch: {declared_dates}"
 
 
-def test_all_repos_indexed_in_profile_de():
-    content = (REPO_ROOT / "profile" / "README_de.md").read_text(encoding="utf-8")
-    for repo in EXPECTED_PUBLIC_REPOS:
-        assert repo in content, f"Repo {repo} missing from profile/README_de.md"
+@pytest.fixture(scope="module")
+def file_contents():
+    contents = {}
+    for source_id, path in SOURCE_PATHS.items():
+        assert path.is_file(), f"Required file missing: {path}"
+        text = path.read_bytes().decode("utf-8")
+        assert "\ufffd" not in text, f"Invalid UTF-8 character in {path}"
+        contents[source_id] = text
+    return contents
 
 
-def test_all_repos_indexed_in_root_readme():
-    content = (REPO_ROOT / "README.md").read_text(encoding="utf-8")
-    for repo in EXPECTED_PUBLIC_REPOS:
-        assert repo in content, f"Repo {repo} missing from README.md"
+def test_markdown_fence_balance(file_contents):
+    """Verify that all markdown and text files have balanced triple backticks."""
+    for filename, text in file_contents.items():
+        matches = re.findall(r"^```", text, flags=re.MULTILINE)
+        assert len(matches) % 2 == 0, f"Unbalanced code fences in {filename}: {len(matches)} count"
 
 
-def test_all_repos_indexed_in_llms_txt():
-    content = (REPO_ROOT / "llms.txt").read_text(encoding="utf-8")
-    for repo in EXPECTED_PUBLIC_REPOS:
-        assert repo in content, f"Repo {repo} missing from llms.txt"
+def test_check_timestamp_parity(file_contents):
+    """Compare the last-checked values declared by all parity sources."""
+    assert_last_checked_parity(file_contents)
 
 
-def test_softwarecenter_banner_presence():
-    profile_en = (REPO_ROOT / "profile" / "README.md").read_text(encoding="utf-8")
-    profile_de = (REPO_ROOT / "profile" / "README_de.md").read_text(encoding="utf-8")
-
-    banner_url = "https://raw.githubusercontent.com/file-bricks/SoftwareCenter/master/assets/banner.png"
-    assert banner_url in profile_en, "SoftwareCenter banner missing from profile/README.md"
-    assert banner_url in profile_de, "SoftwareCenter banner missing from profile/README_de.md"
-
-
-def test_launchboards_banner_presence():
-    profile_en = (REPO_ROOT / "profile" / "README.md").read_text(encoding="utf-8")
-    profile_de = (REPO_ROOT / "profile" / "README_de.md").read_text(encoding="utf-8")
-
-    banner_url = "https://raw.githubusercontent.com/file-bricks/SoftwareCenter/master/assets/banner-launchboards.png"
-    assert banner_url in profile_en, "LaunchBoards banner missing from profile/README.md"
-    assert banner_url in profile_de, "LaunchBoards banner missing from profile/README_de.md"
-
-
-def test_mermaid_syntax_parentheses_quoted():
-    """Mermaid labels containing parentheses must be quoted to prevent parsing errors."""
-    for path in [REPO_ROOT / "profile" / "README.md", REPO_ROOT / "profile" / "README_de.md"]:
-        content = path.read_text(encoding="utf-8")
-        mermaid_blocks = re.findall(r"```mermaid\n(.*?)```", content, re.DOTALL)
-        assert len(mermaid_blocks) > 0, f"No mermaid block in {path}"
-        for block in mermaid_blocks:
-            for line in block.splitlines():
-                line = line.strip()
-                if "(" in line and ")" in line:
-                    # Line with parentheses should have quotes around the node text e.g. ["...(...)"]
-                    assert '["' in line and '"]' in line, f"Unquoted parentheses in mermaid line: {line} in {path}"
+@pytest.mark.parametrize("source_id", PARITY_DATE_SOURCES)
+def test_check_timestamp_regression_isolated_per_source(file_contents, source_id):
+    """Prove that an isolated marker drift is detected in every source."""
+    current = extract_last_checked(source_id, file_contents[source_id])
+    replacement = (date.fromisoformat(current) + timedelta(days=1)).isoformat()
+    mutated_text, replacements = re.subn(
+        LAST_CHECK_PATTERNS[source_id],
+        lambda match: match.group(0).replace(match.group(1), replacement),
+        file_contents[source_id],
+        count=1,
+        flags=re.MULTILINE,
+    )
+    assert replacements == 1
+    mutated_contents = {**file_contents, source_id: mutated_text}
+    with pytest.raises(AssertionError, match="Last-checked mismatch"):
+        assert_last_checked_parity(mutated_contents)
 
 
-def test_ecosystem_table_presence():
-    profile_en = (REPO_ROOT / "profile" / "README.md").read_text(encoding="utf-8")
-    profile_de = (REPO_ROOT / "profile" / "README_de.md").read_text(encoding="utf-8")
+@pytest.mark.parametrize("source_id", ("root_readme", "profile_readme_en", "profile_readme_de", "llms"))
+def test_redirect_links_to_13upto200_and_open201miles(file_contents, source_id):
+    """Verify canonical redirect links to 13upto200, companion open201miles, and moved tools."""
+    text = file_contents[source_id]
+    assert "https://github.com/13upto200" in text
+    assert "https://github.com/open201miles" in text
+    for repo in MOVED_REPOS:
+        assert f"https://github.com/13upto200/{repo}" in text
+        assert f"https://github.com/file-bricks/{repo}" not in text
+        assert f"https://github.com/file-bricks/{repo.lower()}" not in text
 
-    for org in EXPECTED_ECOSYSTEM_ORGS:
-        assert org in profile_en, f"Org {org} missing from profile/README.md ecosystem table"
-        assert org in profile_de, f"Org {org} missing from profile/README_de.md ecosystem table"
+
+def test_zero_active_domain_repos_stated(file_contents):
+    assert "0 active domain repositories" in file_contents["root_readme"]
+    assert "0` active domain repositories" in file_contents["profile_readme_en"]
+    assert "0 aktive Fach-Repositories" in file_contents["profile_readme_en"]
+    assert "0` aktive Fach-Repositories" in file_contents["profile_readme_de"]
+    assert "Active domain repository count in file-bricks: 0" in file_contents["llms"]
 
 
-def test_security_policy_invariants():
-    security_md = (REPO_ROOT / "SECURITY.md").read_text(encoding="utf-8")
+def test_profile_language_cross_links(file_contents):
+    assert 'href="README_de.md"' in file_contents["profile_readme_en"]
+    assert 'href="README.md"' in file_contents["profile_readme_de"]
+
+
+def test_no_ellmos_brand_in_public_surfaces(file_contents):
+    for source_id in ("root_readme", "profile_readme_en", "profile_readme_de", "llms", "security"):
+        assert "ellmos" not in file_contents[source_id].lower()
+
+
+def test_umlauts_in_german_sections(file_contents):
+    """Verify genuine German umlauts and sharp s in German surfaces."""
+    for source_id in ("profile_readme_en", "profile_readme_de"):
+        text = file_contents[source_id]
+        assert "öffentliche" in text
+        assert "Hülle" in text
+    assert "ausschließlich" in file_contents["profile_readme_de"]
+
+
+def test_security_policy_invariants(file_contents):
+    security_md = file_contents["security"]
     assert "48 hours" in security_md
     assert "Zero-Egress" in security_md
     assert "security@open-bricks.org" in security_md

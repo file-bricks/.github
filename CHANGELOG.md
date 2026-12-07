@@ -2,6 +2,15 @@
 
 All notable changes to the `file-bricks` organization profile repository and shared health assets will be documented in this file.
 
+## [2.0.0] - 2026-12-07
+
+<!-- last-checked: 2026-12-07 -->
+
+### Redirect Shell Migration to `13upto200`
+- **Moved to `13upto200`:** Transferred all 16 public file, sync, knowledge, prompt, feed, and desktop-utility repositories (`ExplorerPro`, `ProFiler`, `ProSync`, `CloudLockFixer`, `SQLiteViewer`, `NoteSpaceLLM`, `KnowledgeDigest`, `ProfiPrompt`, `promptboard`, `absorber`, `AmpelClip`, `RSS-BOOK`, `RSS-BOOKSTORE`, `SoftwareCenter`, `LaunchBoards`, `WinStorePackager`) to [`13upto200`](https://github.com/13upto200).
+- **Redirect Profile:** Converted `profile/README.md` (EN + DE), `profile/README_de.md`, `README.md`, and `llms.txt` into a concise redirect shell reflecting `0` active domain repositories remaining in `file-bricks`, with companion link to [`open201miles`](https://github.com/open201miles).
+- **Parity Tests:** Updated `tests/test_profile_parity.py` to enforce the redirect-shell contract and guard against stale `file-bricks/<tool>` links.
+
 ## [Unreleased] - 2026-10-07
 
 ### Added
