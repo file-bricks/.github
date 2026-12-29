@@ -160,5 +160,4 @@ def test_security_policy_invariants(file_contents):
     security_md = file_contents["security"]
     assert "48 hours" in security_md
     assert "Zero-Egress" in security_md
-    assert "security@open-bricks.org" in security_md
-    assert "support@lukasgeiger.com" in security_md
+    assert "kontakt@lukas-geiger-ai.de" in security_md
